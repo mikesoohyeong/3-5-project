@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>옛날과 오늘날의 세시풍속 비교</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals (Amber, Orange, Stone) -->
+    <!-- Application Structure Plan:
+        - 설계: 상단에 7개 명절(설날, 정월대보름...)을 선택할 수 있는 고정 내비게이션 바를 배치.
+        - 상호작용: 
+          1. 사용자가 상단 내비게이션에서 명절을 클릭하면(예: '설날'), 메인 콘텐츠 영역이 해당 명절의 내용으로 즉시 업데이트됩니다. (JS로 7개의 콘텐츠 div를 제어)
+          2. 각 명절 콘텐츠 내부에는 '옛날'과 '오늘날'을 선택하는 탭 버튼이 있습니다.
+          3. 이 탭 버튼을 클릭하면 '음식'과 '놀이' 내용이 각각 '과거'와 '현재'에 맞춰 동적으로 변경되어 표시됩니다.
+          4. 비교 탭 아래에는 '변하지 않는 마음(특성)' 섹션을 항상 표시하여 비교 학습을 돕습니다.
+        - 이유: 이 구조는 초등학생 사용자가 한 번에 하나의 주제(명절)에 집중하고, 그 안에서 '과거'와 '현재'라는 명확한 기준으로 콘텐츠를 스스로 탐색하며 비교할 수 있게 합니다. 보고서의 텍스트를 나열하는 대신, '선택 -> 비교'라는 능동적인 상호작용을 유도하여 학습 효과와 흥미를 높입니다.
+    -->
+    <!-- Visualization & Content Choices:
+        - 보고서 정보: 7개 세시풍속의 과거/현재 음식과 놀이 비교 (서술형 텍스트).
+        - 목표: 사용자가 명절을 고르고, 각 명절의 '음식'과 '놀이'가 과거와 현재 어떻게 다른지 명확하게 비교하며 이해하도록 돕는다.
+        - 제시 방법:
+          1. 명절 선택 (내비게이션): Tailwind로 스타일링된 HTML `<button>` 요소.
+          2. 명절별 콘텐츠 패널: Tailwind `hidden` 클래스와 JS로 제어되는 `<div>`.
+          3. 과거/현재 비교 (탭): '옛날'/'오늘날' `<button>` 탭.
+          4. 비교 콘텐츠: 탭 선택에 따라 JS가 `innerHTML`을 업데이트하는 `<div>`. 콘텐츠는 가독성을 위해 Tailwind list,- (ul/li) 스타일을 사용.
+          5. 핵심 요약: 항상 표시되는 '특성' `<div>`.
+        - 상호작용: 
+          1. (내비게이션 버튼 클릭) -> 해당 명절 ID와 일치하는 메인 콘텐츠 `div`의 `hidden` 속성 제거, 나머지는 `hidden` 처리.
+          2. (내부 탭 버튼 클릭) -> '옛날'/'오늘날' 버튼의 활성/비활성 스타일 변경. 탭에 연결된 콘텐츠 `div`의 `hidden` 속성 토글.
+        - 정당성: 보고서에 차트로 표현할 정량적 데이터가 없습니다. 모든 정보는 서술형 텍스트입니다. 따라서 Chart.js나 Plotly.js는 사용하지 않습니다. 대신, 텍스트 정보를 가장 효과적으로 비교할 수 있는 '탭 기반 상호작용'을 선택했습니다. 이 방식은 사용자가 능동적으로 정보를 탐색하게 하여 학습 효과를 극대화합니다.
+        - 라이브러리: 순수 Vanilla JavaScript (클릭 핸들러 및 DOM 조작).
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #fffaf0; /* bg-orange-50 */
+        }
+        h1, h2, h3, h4, .nav-btn {
+            font-family: 'Do Hyeon', sans-serif;
+        }
+        .nav-btn.active {
+            background-color: #ea580c; /* bg-orange-600 */
+            color: white;
+            transform: scale(1.05);
+        }
+        .tab-btn.active {
+            background-color: #f59e0b; /* bg-amber-500 */
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .content-panel {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div class="container max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+        
+        <header class="text-center my-6 sm:my-10">
+            <h1 class="text-4xl sm:text-5xl font-bold text-orange-800">옛날과 오늘날의 세시풍속</h1>
+            <p class="text-lg sm:text-xl text-stone-600 mt-2">3학년 5반 푸른반 여러분, 우리의 아름다운 명절, 어떻게 변했을까요?</p>
+        </header>
+
+        <nav class="flex flex-wrap justify-center gap-2 sm:gap-3 my-8 sm:my-12" id="holiday-nav">
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="seollal">1. 설날</button>
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="daeboreum">2. 정월대보름</button>
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="hansik">3. 한식</button>
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="dano">4. 단오</button>
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="sambok">5. 삼복</button>
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="chuseok">6. 추석</button>
+            <button class="nav-btn py-2 px-5 sm:py-3 sm:px-6 rounded-full font-semibold text-base sm:text-lg bg-white text-orange-700 shadow-md transition-all duration-300 hover:bg-orange-100" data-holiday="dongji">7. 동지</button>
+        </nav>
+
+        <main id="main-content">
+            <!-- JavaScript에 의해 이 부분이 동적으로 채워집니다 -->
+        </main>
+
+    </div>
+
+    <script>
+        const holidayData = {
+            'seollal': {
+                title: '설날 (새해의 첫날)',
+                when: '음력 1월 1일',
+                description: '새해가 시작되는 첫 번째 날! 우리나라에서 가장 큰 명절이에요. 가족과 친척들이 모두 모여, 어른들께 "새해 복 많이 받으세요" 하고 절(세배)을 해요. 그러면 어른들은 "올해도 튼튼하고 씩씩하게 자라라"고 좋은 말씀(덕담)을 해 주시고 세뱃돈도 주셨어요.',
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🍚 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>떡국:</strong> "떡국 한 그릇을 먹어야 진짜 한 살을 더 먹는다"고 생각했어요. 하얗고 긴 가래떡은 '오래오래 건강하게 살라'는 뜻이 담겨 있어요.</li>
+                            <li><strong>세주 (歲酒):</strong> 어른들은 새해 아침에 차가운 술을 한 잔 마셨어요. "올해도 나쁜 일 없이 건강하게 지내자"는 약속 같은 거였죠.</li>
+                            <li><strong>만두:</strong> 북쪽 지방에서는 떡국 대신, 또는 떡국에 만두를 넣어 '복을 싸서 먹는다'는 좋은 뜻으로 먹었답니다.</li>
+                            <li><strong>약식 (약밥):</strong> 찹쌀에 꿀, 대추, 밤, 잣 등을 넣고 찐 달콤한 밥이에요. 잔칫날에 먹는 특별한 음식이었어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">🪁 놀이 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>윷놀이:</strong> 남녀노소 모두가 함께 편을 나눠서 '도, 개, 걸, 윷, 모!'를 외치며 신나게 놀았어요. 윷으로 그 해의 운을 점쳐보기도 했어요.</li>
+                            <li><strong>널뛰기:</strong> 여자 친구들이 긴 널빤지(널) 양쪽에 서서 높이 뛰어오르는 놀이예요. 담장 밖 세상을 구경하고 싶어 했다는 이야기도 있어요.</li>
+                            <li><strong>연날리기:</strong> 남자아이들이 직접 만든 연에 '나쁜 기운(액)아, 멀리 날아가라!'는 글씨를 써서 하늘 높이 날려 보냈어요.</li>
+                            <li><strong>제기차기:</strong> 엽전에 한지나 천을 묶어 만든 제기를 발로 차면서 누가 더 많이 차는지 겨루었어요.</li>
+                            <li><strong>팽이치기:</strong> 얼음판 위에서 팽이를 채찍으로 쳐서 오래 돌리는 놀이예요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🍜 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>떡국:</strong> 지금도 설날 아침에는 꼭 떡국을 먹어요! "떡국 먹고 한 살 더 먹었다!" 하고 이야기하는 풍습은 그대로예요.</li>
+                            <li><strong>갈비찜, 잡채, 여러 가지 전:</strong> 온 가족이 모이는 큰 잔칫날이라 떡국과 함께 아주 푸짐하고 맛있는 음식들을 많이 먹어요.</li>
+                            <li><strong>배달 음식이나 간편식:</strong> 바쁜 가족들은 떡국이나 잡채, 전을 마트에서 사 오거나, 명절 음식을 배달시켜 먹기도 해요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🎮 놀이 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>윷놀이:</strong> 지금도 친척들이 모이면 가장 많이 하는 놀이예요! 어른, 아이 할 것 없이 모두가 웃으며 즐겁게 할 수 있어요.</li>
+                            <li><strong>텔레비전 시청:</strong> 방송국에서 설날에만 볼 수 있는 재미있는 특별 방송이나 영화를 많이 보여줘요. 다 같이 거실에 모여 TV를 봐요.</li>
+                            <li><strong>보드게임이나 스마트폰 게임:</strong> 윷놀이 대신 다 함께 할 수 있는 보드게임을 하거나, 스마트폰으로 간단한 게임을 같이 하기도 해요.</li>
+                            <li><strong>영화관 가기:</strong> 가족들과 함께 영화관에 가서 재미있는 영화를 보며 명절을 보내는 집도 많아졌어요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">'떡국을 먹고 나이를 한 살 먹는다'는 설날의 가장 중요한 의미가 그대로 이어지고 있어요. 그리고 멀리 떨어져 살던 가족들이 한자리에 모여, 정성이 담긴 맛있는 음식을 함께 나누어 먹으며 서로의 건강과 행복을 빌어주는 '따뜻한 가족의 사랑'이 가장 큰 특징이에요.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 놀이의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">설날 놀이의 가장 중요한 점은 '혼자'가 아니라 '다 함께' 즐긴다는 거예요. 옛날이나 지금이나 윷놀이가 가장 사랑받는 이유는, 편을 나누어 응원하고 웃으면서 가족들이 더 친해질 수 있기 때문이에요.</p>
+                    `
+                }
+            },
+            'daeboreum': {
+                title: '정월대보름 (새해 첫 보름달)',
+                when: '음력 1월 15일',
+                description: '새해가 되고 나서 처음으로 뜨는, 가장 크고 둥근 보름달(대보름)을 맞이하는 날이에요. 옛날 사람들은 달을 보며 올해 농사가 잘 되게 해달라고, 그리고 가족 모두 건강하게 해달라고 소원을 빌었어요.',
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🍚 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>오곡밥:</strong> 쌀, 조, 수수, 팥, 콩 등 다섯 가지 몸에 좋은 곡식으로 밥을 지었어요. "일 년 내내 부지런하게 일할 수 있다"고 믿었어요.</li>
+                            <li><strong>묵은 나물 (9가지 나물):</strong> 작년에 말려둔 호박, 가지, 시래기 같은 나물들을 볶아 먹었어요. "여름에 더위를 먹지 않게 해주세요!"라는 뜻이 담겨있어요.</li>
+                            <li><strong>부럼 깨기:</strong> 아침 일찍 호두, 땅콩, 잣, 밤처럼 딱딱한 열매를 '딱!' 소리 나게 깨물었어요. 1년 동안 피부병이 안 나고, 이가 튼튼해진다고 믿었어요.</li>
+                            <li><strong>귀밝이술:</strong> 어른들은 아침에 '귀가 밝아지는 술'을 마시면 1년 내내 좋은 소식만 듣게 된다고 생각했어요.</li>
+                            <li><strong>복쌈:</strong> 김이나 취나물 잎에 밥을 싸서 먹었어요. '복(福)을 쌈 싸 먹는다'는 재미있는 뜻이에요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">🔥 놀이 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>달맞이:</strong> 저녁에 산이나 높은 곳에 올라가서 둥근 보름달을 보며 두 손 모아 소원을 빌었어요.</li>
+                            <li><strong>쥐불놀이:</strong> 캄캄한 밤에 깡통에 불을 담아 뱅뱅 돌리는 놀이예요. 논밭의 나쁜 벌레들을 없애고, 새해 농사가 잘 되게 해달라는 뜻이 있었어요.</li>
+                            <li><strong>다리밟기:</strong> 밤에 동네 다리들을 자기 나이 수만큼 밟고 지나가면 1년 내내 다리가 튼튼해진다고 믿었어요.</li>
+                            <li><strong>더위팔기:</strong> 아침에 만나는 친구에게 "내 더위 사가라!" 하고 이름을 불러요. 친구가 대답하면, 그해 여름 더위가 넘어간다고 믿는 재미있는 장난이었어요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🥜 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>오곡밥과 나물:</strong> 마트에서 오곡밥 재료와 나물을 사서, 건강을 위해 일부러 챙겨 먹는 집이 많아요.</li>
+                            <li><strong>부럼 깨기:</strong> 호두나 땅콩을 사서 아침에 "부럼 깬다!"고 말하며 깨무는 풍습은 아주 많이 남아있어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🌕 놀이 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>달맞이:</strong> 아파트 베란다나, 공원, 하늘공원 같은 곳에서 가족들과 함께 보름달을 보며 "우리 가족 건강하게 해주세요" 하고 소원을 빌어요.</li>
+                            <li><strong>쥐불놀이:</strong> 불이 나면 너무 위험하기 때문에, 이제 도시에서는 절대로 할 수 없어요. 특별한 민속 축제에 가야 안전하게 구경할 수 있어요.</li>
+                            <li><strong>더위팔기:</strong> 지금도 친구들끼리 장난으로 "내 더위 사가!" 하고 문자를 보내거나 이야기하기도 해요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">오곡밥, 나물, 부럼 같은 특별한 음식을 먹으면서 '올 한 해도 아프지 말고 건강하게 해주세요'라고 비는 마음이 가장 중요하게 남아있어요. 특히 부럼 깨기는 재미있는 소리와 함께 건강을 비는, 즐거운 풍습으로 이어지고 있어요.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 놀이의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">가장 크고 밝은 보름달을 보면서 가족의 건강과 행복, 그리고 한 해의 소원을 비는 것이 가장 중요한 활동으로 남아있어요. 위험한 놀이는 사라졌지만, 달을 보며 소원을 비는 간절한 마음은 옛날이나 지금이나 똑같아요.</p>
+                    `
+                }
+            },
+            'hansik': {
+                title: '한식 (차가운 음식을 먹는 날)',
+                when: '동지로부터 105일째 (보통 4월 5일쯤)',
+                description: '봄이 와서 날씨가 따뜻해지는 날이에요. 이날은 불을 사용하지 않고 차가운 음식을 먹는 날이라고 알려졌어요. 그리고 조상님들의 묘(무덤)를 찾아가 깨끗하게 돌보고 제사를 지내는 아주 중요한 날이었어요.',
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🍚 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>찬 음식:</strong> 이날은 불을 피우면 안 된다고 해서, 미리 만들어 둔 찬밥이나 찬 음식을 먹었어요.</li>
+                            <li><strong>쑥떡, 쑥단자:</strong> 봄에 막 돋아난 향긋한 쑥을 뜯어서 떡이나 경단을 미리 만들어 두었다가 먹었어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">🙏 활동 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>성묘 (省墓):</strong> 한식날 가장 중요한 활동은 '놀이'가 아니라 '성묘'였어요. 가족들이 다 함께 조상님의 묘를 찾아가서, 겨울 동안 자란 풀도 뽑고, 무덤이 망가진 곳은 없는지 살피고 깨끗하게 청소했어요.</li>
+                            <li><strong>가벼운 봄 놀이:</strong> 성묘를 마친 뒤, 따뜻한 봄볕 아래서 꽃을 보거나 풀밭에서 가벼운 놀이를 하기도 했어요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🧺 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>정해진 음식이 거의 없음:</strong> "꼭 차가운 음식을 먹어야 해!" 하는 규칙은 거의 사라졌어요.</li>
+                            <li><strong>성묘 음식 (나들이 음식):</strong> 조상님 묘에 갈 때, 제사 음식 외에 가족들이 함께 먹을 김밥, 샌드위치, 과일, 음료수처럼 먹기 편한 나들이(소풍) 음식을 준비해 가요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🌸 활동 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>성묘:</strong> 지금도 한식이 되면 할아버지, 할머니의 묘(산소)를 찾아가거나, 절이나 납골당(조상님을 모신 곳)을 방문해서 인사드려요.</li>
+                            <li><strong>가족 나들이 (꽃구경):</strong> 성묘 가는 날이 벚꽃이나 개나리가 예쁘게 피는 4월 초라서, 성묘를 마친 뒤에 가족들과 함께 꽃구경을 가거나 공원으로 나들이를 가는 경우가 많아졌어요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">음식에 대한 특별한 규칙(찬 음식)은 거의 사라졌지만, 조상님께 감사하는 마음으로 음식을 정성껏 준비하고, 성묘를 마친 뒤에 가족들이 함께 음식을 나누어 먹는 '조상님을 생각하는 마음'이 남아있습니다.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 활동의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">한식은 신나게 노는 날이라기보다는, '조상님을 기억하고 감사하는 날'이에요. 옛날이나 지금이나, 우리가 있게 해주신 조상님들을 잊지 않고 정성껏 묘를 돌보는 것이 한식의 가장 중요하고 변하지 않는 특징입니다.</p>
+                    `
+                }
+            },
+            'dano': {
+                title: '단오 (여름의 시작)',
+                when: '음력 5월 5일',
+                description: '1년 중에서 가장 활기차고, 햇빛의 힘(양의 기운)이 가장 강한 날이라고 생각했어요. 본격적으로 더운 여름이 시작되는 날이라, "여름을 잘 이겨내자!" 하고 준비하는 날이었어요.',
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🍒 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>수리취떡:</strong> 수리취나 쑥을 넣어 만든 떡에 '수레바퀴' 모양 도장을 찍었어요. "나쁜 귀신아, 수레바퀴에 깔려 없어져라!" 하는 뜻이었대요.</li>
+                            <li><strong>앵두화채:</strong> 빨갛게 잘 익은 앵두를 따서 꿀물이나 설탕물에 타서 시원하게 마셨어요.</li>
+                            <li><strong>제호탕:</strong> 여러 한약재를 꿀과 끓여 만든 시원한 음료로, 임금님이 신하들에게 "더위 먹지 말라"고 선물하기도 했대요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">🧼 놀이 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>창포물에 머리 감기:</strong> 여자들은 '창포'라는 향기 나는 풀을 삶은 물에 머리를 감았어요. 머릿결이 비단처럼 고와지고, 나쁜 병이나 귀신이 오지 못한다고 믿었어요.</li>
+                            <li><strong>그네뛰기:</strong> 여자들이 높은 나뭇가지에 그네를 매달고, 예쁜 한복을 입고 하늘 높이 그네를 뛰었어요.</li>
+                            <li><strong>씨름:</strong> 남자들은 모래밭(씨름판)에서 모여 힘을 겨루는 씨름 대회를 열었어요. 이긴 사람은 '장사'라고 불렀어요.</li>
+                            <li><strong>단오 부채 선물하기:</strong> "곧 더위가 시작되니 시원하게 보내세요"라는 뜻으로 서로 부채를 선물로 주고받았어요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🍡 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>쑥떡:</strong> 지금도 단오가 되면 시장 떡집에서 쑥떡을 사다 먹는 집이 가끔 있어요.</li>
+                            <li><strong>특별히 정해진 음식 없음:</strong> "단오니까 꼭 이 음식을 먹어야 해!" 하는 풍습은 많이 약해졌어요. 그 대신 '강릉 단오제' 같은 큰 축제에 가면 옛날 음식을 맛볼 수 있어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🎉 놀이 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>민속 축제 체험:</strong> 창포물에 머리 감기, 그네뛰기, 씨름은 이제 '강릉 단오제'처럼 아주 큰 단오 축제나 민속촌에 가야 구경하거나 직접 해볼 수 있어요.</li>
+                            <li><strong>선풍기와 에어컨 사용:</strong> 단오 부채 대신, 훨씬 시원한 선풍기나 에어컨을 사용해서 더위를 이겨내요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">더운 여름이 오기 전에, 몸에 좋은 쑥이나 앵두 같은 제철 음식으로 음료나 떡을 만들어 먹으며 "올여름도 아프지 말고 건강하게 보내자"고 바랐어요. 지금은 음식을 챙겨 먹는 모습은 줄었지만, 건강을 바라는 그 마음은 축제 등을 통해 이어지고 있습니다.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 놀이의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">더운 여름을 그냥 맞이하는 게 아니라, '더 건강하고, 더 즐겁게' 보내려고 준비하는 마음이 담긴 놀이들이에요. 지금은 집에서 직접 하지는 않지만, '강릉 단오제'처럼 멋진 축제를 통해 "우리 조상님들은 이렇게 여름을 신나게 준비했구나" 하고 배우고 이어가고 있습니다.</p>
+                    `
+                }
+            },
+            'sambok': {
+                title: '삼복 (가장 더운 세 번의 날)',
+                when: '7월~8월 사이 (초복, 중복, 말복)',
+                description: '"아, 덥다!" 소리가 저절로 나오는, 일 년 중 가장 덥고 힘든 시기예요. 그래서 "몸에 좋은 음식을 먹고 기운을 차리자!" 하고 특별한 음식을 챙겨 먹는 날이에요.',
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🐔 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>삼계탕 (계삼탕):</strong> 땀을 많이 흘려 기운이 없을 때, 닭에 인삼, 찹쌀, 대추 등을 넣고 푹 끓인 뜨거운 닭죽(삼계탕)을 먹었어요. "뜨거운 음식으로 더위를 이긴다"는 '이열치열(以熱治熱)'의 지혜가 담겨있어요.</li>
+                            <li><strong>팥죽:</strong> 붉은 팥이 더위를 쫓아낸다고 믿어서, 팥죽을 쑤어 먹기도 했어요.</li>
+                            <li><strong>수박:</strong> 시원하고 달콤한 수박을 먹으며 더위를 식혔어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">🏞️ 놀이 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>탁족 (濯足):</strong> 너무 더워서 일하기 힘들 때, 시원한 계곡물이나 냇가에 발을 담그고 앉아 쉬었어요. 발만 담가도 온몸이 시원해졌어요.</li>
+                            <li><strong>물맞이 (목욕):</strong> 시원한 폭포수를 맞거나, 냇가에서 목욕을 하며 더위를 쫓았어요.</li>
+                            <li><strong>정자에서 쉬기:</strong> 바람이 잘 통하는 시원한 정자(쉼터)에 모여 낮잠을 자거나 이야기를 나누었어요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🍗 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>삼계탕:</strong> 지금도 '복날' 하면 사람들이 가장 많이 찾는 대표 음식이에요! 식당 앞에 길게 줄을 서서 기다릴 정도예요.</li>
+                            <li><strong>치킨:</strong> 삼계탕 대신, 바삭하고 맛있는 치킨을 시켜 먹으며 복날을 보내기도 해요.</li>
+                            <li><strong>장어, 전복, 오리고기:</strong> 닭고기 말고도 힘이 나는 장어, 전복, 오리고기 같은 다른 '보양식'을 찾아 먹는 사람들도 아주 많아졌어요.</li>
+                            <li><strong>팥빙수, 아이스크림:</strong> 얼음이 가득한 시원한 팥빙수나 아이스크림으로 더위를 이기기도 해요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🌊 놀이 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>물놀이 (계곡, 바다, 워터파크):</strong> 옛날의 '탁족'처럼 시원한 계곡을 찾아가거나, 아예 더 신나게 놀 수 있는 바닷가나 워터파크로 물놀이를 가요.</li>
+                            <li><strong>에어컨, 선풍기 피서:</strong> 집이나 시원한 카페, 영화관에서 에어컨 바람을 쐬며 더위를 피해요. '홈캉스'나 '몰캉스'라고 부르기도 해요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">일 년 중 가장 덥고 힘든 날, '기운 나는 음식(보양식)'을 챙겨 먹고 "더위를 이겨내서 건강하게 여름을 보내자!"고 생각하는 목적은 옛날이나 지금이나 완전히 똑같아요. 특히 '이열치열'의 지혜가 담긴 삼계탕은 복날의 가장 강력한 상징으로 남아있습니다.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 놀이의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">어떻게든 '더위를 피해서 시원하게 보낸다'는 목적은 같아요. 옛날에는 시원한 자연(계곡물, 바람)을 이용했다면, 지금은 신나는 물놀이를 가거나 시원한 기계(에어컨)의 도움을 받아 더위를 피하는 방식으로 바뀌었습니다.</p>
+                    `
+                }
+            },
+            'chuseok': {
+                title: '추석 (가장 풍요로운 명절)',
+                when: '음력 8월 15일',
+                description: "'한가위'라고도 불러요. \"더도 말고 덜도 말고 한가위만 같아라\"는 말이 있을 정도로, 1년 중 가장 날씨가 좋고, 곡식과 과일이 풍성해서 마음이 넉넉해지는 최고의 명절이에요. 가을에 수확한 새 곡식과 새 과일을 조상님께 드리며 \"감사합니다\" 하고 인사하고, 가족들과 나누는 날입니다.",
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🌾 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>송편:</strong> 그해에 새로 거둔 쌀(햅쌀)로 떡 반죽을 만들고, 그 속에 새로 난 콩, 깨, 밤, 대추 등을 넣어 예쁜 반달 모양으로 빚었어요.</li>
+                            <li><strong>토란국:</strong> 가을에 나는 토란을 넣고 맑은 국을 끓여 먹었어요.</li>
+                            <li><strong>햇과일:</strong> 그해에 처음 딴 사과, 배, 감, 밤, 대추처럼 가장 맛있고 풍성한 과일들을 조상님께 올리고 가족들과 먹었어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">💃 놀이 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>강강술래:</strong> 추석날 밤, 가장 크고 밝은 보름달 아래서 여자들이 다 함께 손을 잡고 동그랗게 원을 만들며 "강강술래~" 하고 노래하며 춤을 췄어요.</li>
+                            <li><strong>씨름:</strong> 마을 남자들이 모래밭에 모여 힘을 겨루었어요. 추석 씨름 대회에서 이긴 장사는 온 동네의 영웅이 되었어요.</li>
+                            <li><strong>소놀이:</strong> 한 해 동안 농사짓느라 가장 고생한 '소'에게 고마워하는 놀이예요. 사람들이 소처럼 꾸미고 집집마다 다니며 놀았어요.</li>
+                            <li><strong>줄다리기:</strong> 이웃 마을과 편을 나눠서 힘껏 줄을 당겼어요. 이기는 편은 다음 해 농사가 더 잘 된다고 믿었어요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🍡 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>송편:</strong> 지금도 추석에는 꼭 송편을 먹어요! 가족들이 모여서 직접 만들기도 하지만, 떡집에서 아주 맛있고 예쁜 송편을 사 먹는 경우도 아주 많아졌어요.</li>
+                            <li><strong>갈비찜, 잡채, 각종 전:</strong> 설날처럼 온 가족이 모이는 큰 명절이라, 푸짐한 잔치 음식들을 함께 먹어요.</li>
+                            <li><strong>햇과일:</strong> 여전히 추석에는 그해에 난 가장 맛있는 사과, 배, 포도 같은 과일들을 가족들과 함께 나눠 먹어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🚗 놀이 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>고향 방문 (민족 대이동):</strong> 지금 추석의 가장 중요한 활동은 '고향 방문'이에요. 다른 도시에 살던 가족들이 모두 부모님이 계신 고향 집으로 모여요.</li>
+                            <li><strong>텔레비전 시청:</strong> '추석 특선 영화'나 재미있는 명절 특별 프로그램을 온 가족이 거실에 모여 송편을 먹으며 함께 TV를 봐요.</li>
+                            <li><strong>강강술래:</strong> 학교 운동회나 민속 축제에서 체험 활동으로만 남아있고, 추석날 밤에 동네에서 하지는 않아요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">그해에 새로 난 곡식과 과일(햅쌀, 햇과일)로 만든 가장 좋은 음식을 조상님께 먼저 드리며 '감사'하는 마음, 그리고 가족과 이웃이 함께 나누어 먹는 '풍요로움'과 '넉넉함'이 가장 중요해요. 특히 '송편'은 추석을 대표하는 가장 중요한 음식입니다.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 놀이의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">풍요로운 가을, 밝은 보름달 아래서 다 함께 모여 즐겁게 노는 날이라는 의미는 같아요. 하지만 옛날에는 '마을 사람들'과 다 함께 어울려 놀았다면, 지금은 '멀리 떨어져 있던 가족들'이 한자리에 모여 시간을 보내는 '가족의 만남'이 가장 중요한 활동이 되었습니다.</p>
+                    `
+                }
+            },
+            'dongji': {
+                title: '동지 (밤이 가장 긴 날)',
+                when: '1년 중 밤이 가장 긴 날 (12월 21일 또는 22일쯤)',
+                description: '밤이 가장 길다는 것은, 바로 이날이 지나면 "이제부터는 낮이 다시 길어진다!"(태양의 힘이 살아난다)는 뜻이에요. 그래서 옛날 사람들은 동지를 \'작은 설날\'이라고 부르며 중요하게 생각했어요.',
+                past: {
+                    food: `
+                        <h4 class="font-bold text-xl text-amber-700 mb-3">🥣 음식 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>팥죽:</strong> "귀신은 붉은색을 무서워한다"고 믿었어요. 그래서 붉은색 팥으로 죽을 쑤어서 나쁜 귀신과 병을 쫓아내려고 했어요. 팥죽을 집안 곳곳에 뿌리고 가족들이 모여 먹었어요.</li>
+                            <li><strong>새알심:</strong> 팥죽 속에 찹쌀로 만든 동그란 떡(새알심)을 '자기 나이 수만큼' 넣어 먹어야 진짜 한 살을 더 먹는다고 생각했어요.</li>
+                            <li><strong>동치미:</strong> 시원하고 아삭한 무김치(동치미)를 팥죽과 함께 먹으면 아주 맛있었어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-amber-700 mt-6 mb-3">📿 놀이 (옛날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>팥죽 놀이 (팥죽 점):</strong> 
+                                <ul class="list-disc list-inside space-y-1 pl-4 mt-1">
+                                    <li><strong>나이만큼 먹기:</strong> 팥죽에 든 새알심을 자기 나이 수만큼 찾아 먹으려고 했어요.</li>
+                                    <li><strong>새알심 점:</strong> 가족 수만큼 새알심을 솥에 넣고 끓여서, 깨지지 않고 잘 익으면 다음 해에 운이 좋다고 생각하는 점을 쳤어요.</li>
+                                </ul>
+                            </li>
+                            <li><strong>긴 밤에 할 일 하기:</strong> 동지는 밤이 아주 길기 때문에, 방 안에서 실을 감거나 짚신을 만들거나, 어른들이 아이들에게 옛날이야기를 들려주며 조용히 보냈어요.</li>
+                            <li><strong>달력 주고받기:</strong> "새해가 곧 온다"는 뜻으로, 새 달력을 만들어서 이웃과 주고받았어요.</li>
+                        </ul>
+                    `
+                },
+                present: {
+                    food: `
+                        <h4 class="font-bold text-xl text-teal-700 mb-3">🍲 음식 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>팥죽:</strong> 지금도 동짓날이 되면 "오늘은 팥죽 먹는 날!"이라고 말할 정도로 풍습이 강하게 남아있어요. 팥죽 전문점이나 마트에서 사 먹는 경우가 많아졌어요.</li>
+                            <li><strong>팥 칼국수, 팥빵:</strong> 팥죽 대신, 팥으로 만든 달콤한 찐빵이나 팥 칼국수를 먹으며 동지를 보내는 사람들도 있어요.</li>
+                        </ul>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-xl text-teal-700 mt-6 mb-3">🎄 놀이 (오늘날에는...)</h4>
+                        <ul class="list-disc list-inside space-y-2 text-stone-700 pl-2">
+                            <li><strong>팥죽 먹기:</strong> 지금은 '놀이'보다는 "팥죽을 챙겨 먹는 것"이 동지의 가장 중요한 활동이 되었어요.</li>
+                            <li><strong>크리스마스 준비:</strong> 동지는 크리스마스와 날짜가 아주 가까워요. 그래서 팥죽을 먹으면서, 동시에 크리스마스트리를 만들거나 카드를 쓰며 연말을 준비하기도 해요.</li>
+                            <li><strong>새해 계획 세우기:</strong> '작은 설날'이라는 의미처럼, 한 해를 마무리하고 "내년에는 무엇을 할까?" 하고 새해 계획을 세우기도 해요.</li>
+                        </ul>
+                    `
+                },
+                traits: {
+                    food: `
+                        <h4 class="font-bold text-lg text-orange-800 mb-2">🤝 음식의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">동짓날에는 '팥죽'을 먹는다는 풍습이 아주 강하게 남아있어요. 팥의 붉은색이 정말 귀신을 쫓아낸다고 믿는 사람은 줄었지만, "나쁜 기운은 물러가고, 새해에는 좋은 일만 생기게 해주세요"라고 바라는 마음으로 팥죽을 먹는 전통은 그대로 이어지고 있습니다.</p>
+                    `,
+                    play: `
+                        <h4 class="font-bold text-lg text-orange-800 mt-6 mb-2">👨‍👩‍👧‍👦 놀이의 변하지 않는 마음</h4>
+                        <p class="text-stone-700">동지는 신나게 뛰어노는 날이라기보다, '팥죽'이라는 특별한 음식을 먹으면서 긴 밤을 보내고 새로운 해(밝은 날)를 준비하는 날이었어요. 지금도 팥죽을 먹으며 "올 한 해 나쁜 일은 다 잊고, 새해에는 건강과 행운이 오길" 바라는 마음이 가장 크게 남아있습니다.</p>
+                    `
+                }
+            },
+        };
+
+        const mainContent = document.getElementById('main-content');
+        const navContainer = document.getElementById('holiday-nav');
+        const navButtons = navContainer.querySelectorAll('.nav-btn');
+
+        function renderHoliday(holidayId) {
+            const data = holidayData[holidayId];
+            if (!data) return;
+
+            mainContent.innerHTML = `
+                <div class="content-panel bg-white shadow-xl rounded-2xl p-6 sm:p-10">
+                    <div class="text-center mb-8">
+                        <span class="text-sm font-semibold bg-orange-100 text-orange-700 py-1 px-3 rounded-full">${data.when}</span>
+                        <h2 class="text-3xl sm:text-4xl font-bold text-stone-900 mt-3 mb-2">${data.title}</h2>
+                        <p class="text-base sm:text-lg text-stone-600 max-w-3xl mx-auto">${data.description}</p>
+                    </div>
+
+                    <div class="flex justify-center gap-4 mb-8">
+                        <button class="tab-btn py-3 px-8 text-lg sm:text-xl font-bold rounded-lg transition-all duration-300 bg-stone-100 text-stone-700" data-tab="past">🕰️ 옛날</button>
+                        <button class="tab-btn py-3 px-8 text-lg sm:text-xl font-bold rounded-lg transition-all duration-300 bg-stone-100 text-stone-700" data-tab="present">✨ 오늘날</button>
+                    </div>
+
+                    <div id="comparison-content">
+                        <div id="past-content" class="comparison-tab">
+                            <div class="bg-amber-50/50 p-4 sm:p-6 rounded-lg shadow-inner">
+                                ${data.past.food}
+                                ${data.past.play}
+                            </div>
+                        </div>
+                        <div id="present-content" class="comparison-tab hidden">
+                            <div class="bg-teal-50/50 p-4 sm:p-6 rounded-lg shadow-inner">
+                                ${data.present.food}
+                                ${data.present.play}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-10 pt-8 border-t-2 border-orange-100">
+                        <div class="bg-orange-100/60 p-5 sm:p-6 rounded-lg border-l-4 border-orange-400 mb-6">
+                            ${data.traits.food}
+                        </div>
+                        <div class="bg-orange-100/60 p-5 sm:p-6 rounded-lg border-l-4 border-orange-400">
+                            ${data.traits.play}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            setupTabButtons();
+            activateTab('past');
+        }
+
+        function setupTabButtons() {
+            const tabButtons = mainContent.querySelectorAll('.tab-btn');
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const tabId = button.dataset.tab;
+                    activateTab(tabId);
+                });
+            });
+        }
+
+        function activateTab(tabId) {
+            const tabButtons = mainContent.querySelectorAll('.tab-btn');
+            const comparisonTabs = mainContent.querySelectorAll('.comparison-tab');
+
+            tabButtons.forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('active');
+                    btn.classList.remove('bg-stone-100', 'text-stone-700');
+                } else {
+                    btn.classList.remove('active');
+                    btn.classList.add('bg-stone-100', 'text-stone-700');
+                }
+            });
+
+            comparisonTabs.forEach(tab => {
+                if (tab.id === `${tabId}-content`) {
+                    tab.classList.remove('hidden');
+                } else {
+                    tab.classList.add('hidden');
+                }
+            });
+        }
+
+        navContainer.addEventListener('click', (e) => {
+            const clickedButton = e.target.closest('.nav-btn');
+            if (!clickedButton) return;
+
+            const holidayId = clickedButton.dataset.holiday;
+
+            navButtons.forEach(btn => {
+                btn.classList.remove('active');
+            });
+            clickedButton.classList.add('active');
+
+            renderHoliday(holidayId);
+        });
+
+        function init() {
+            const firstButton = navButtons[0];
+            firstButton.classList.add('active');
+            renderHoliday(firstButton.dataset.holiday);
+        }
+
+        init();
+    </script>
+</body>
+</html>
